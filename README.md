@@ -190,10 +190,10 @@ costs memory and never the agent's stream.
 ## PostgreSQL setup
 
 `postgres.Open(ctx, url)` makes everything it needs and returns the journal. A host that makes its
-tables in migrations runs `postgres.Schema` in one, after a superuser has made the extension
-(`CREATE EXTENSION pg_textsearch`), and calls `postgres.New(ctx, pool)` at runtime, which makes
-nothing: the runtime role needs only `SELECT`, `INSERT` and `DELETE` on `memory_entries`. The pool's
-search path names the schema the tables are in.
+tables in migrations runs `postgres.Schema(schema)` in one, after a superuser has made the extension
+(`CREATE EXTENSION pg_textsearch`), and calls `postgres.New(pool, schema)` at runtime, which makes
+nothing: the runtime role needs only `USAGE` on the schema and `SELECT`, `INSERT` and `DELETE` on
+`memory_entries`.
 
 ## Tests
 

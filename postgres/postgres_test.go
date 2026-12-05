@@ -212,8 +212,9 @@ func TestOverAViewOfAnotherComponentsTable(t *testing.T) {
 	}
 }
 
-// A host whose migrations made the journal's tables runs with a role that may not create anything:
-// New makes nothing, so that role records and searches.
+// A host's migrations make the journal's tables in a schema of its own, and it runs with a role that
+// may not create anything and whose search path does not name that schema: New makes nothing, and
+// that role records and searches.
 func TestNewNeedsNoRightToCreate(t *testing.T) {
 	_, admin, _ := open(t)
 	pool, err := pgxpool.New(t.Context(), admin)
@@ -224,7 +225,10 @@ func TestNewNeedsNoRightToCreate(t *testing.T) {
 	for _, statement := range []string{
 		`DO $$ BEGIN CREATE ROLE acp_memory_service LOGIN PASSWORD 'service'; EXCEPTION WHEN duplicate_object THEN NULL; END $$`,
 		`REVOKE CREATE ON SCHEMA public FROM acp_memory_service`,
-		`GRANT SELECT, INSERT, DELETE ON memory_entries TO acp_memory_service`,
+		`CREATE SCHEMA IF NOT EXISTS "host's"`,
+		postgres.Schema("host's"),
+		`GRANT USAGE ON SCHEMA "host's" TO acp_memory_service`,
+		`GRANT SELECT, INSERT, DELETE ON "host's".memory_entries TO acp_memory_service`,
 	} {
 		if _, err := pool.Exec(t.Context(), statement); err != nil {
 			t.Fatal(err)
@@ -237,10 +241,7 @@ func TestNewNeedsNoRightToCreate(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer runtime.Close()
-	j, err := postgres.New(t.Context(), runtime)
-	if err != nil {
-		t.Fatal(err)
-	}
+	j := postgres.New(runtime, "host's")
 	cwd := fmt.Sprintf("/work/service-%d", time.Now().UnixNano())
 	if _, err := j.Append(t.Context(), memory.Entry{Cwd: cwd, Session: "s", Role: "user", Body: "the kiln is set to cone six", Record: "[]", Time: time.Now()}); err != nil {
 		t.Fatal(err)
@@ -248,5 +249,11 @@ func TestNewNeedsNoRightToCreate(t *testing.T) {
 	hits, err := j.Search(t.Context(), memory.View{Cwd: cwd, Before: time.Now().Add(time.Second)}, "kiln", memory.SearchFilter{Limit: 25})
 	if err != nil || len(hits) != 1 {
 		t.Fatalf("the service role's search found %+v (%v)", hits, err)
+	}
+	if err := j.Forget(t.Context(), cwd, "s"); err != nil {
+		t.Fatal(err)
+	}
+	if hits, err := j.Search(t.Context(), memory.View{Cwd: cwd, Before: time.Now().Add(time.Second)}, "kiln", memory.SearchFilter{Limit: 25}); err != nil || len(hits) != 0 {
+		t.Fatalf("after Forget, the search found %+v (%v)", hits, err)
 	}
 }
