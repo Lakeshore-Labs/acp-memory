@@ -21,7 +21,7 @@ proves it with `memorytest.Run(t, journal)`.
 ## Embed it
 
 ```go
-journal, _ := sqlite.Open("journal.sqlite") // or sqlite.New(db), postgres.New(ctx, pool)
+journal, _ := sqlite.Open("journal.sqlite") // or sqlite.New(db), postgres.Open(ctx, url)
 tap := &memory.Tap{Journal: journal}
 defer tap.Close()
 
@@ -186,6 +186,14 @@ A deleted session is forgotten only if the recorder saw that session begin or lo
 
 The recorder keeps the lines it has not yet written in memory, so a journal that stops answering
 costs memory and never the agent's stream.
+
+## PostgreSQL setup
+
+`postgres.Open(ctx, url)` makes everything it needs and returns the journal. A host that makes its
+tables in migrations runs `postgres.Schema` in one, after a superuser has made the extension
+(`CREATE EXTENSION pg_textsearch`), and calls `postgres.New(ctx, pool)` at runtime, which makes
+nothing: the runtime role needs only `SELECT`, `INSERT` and `DELETE` on `memory_entries`. The pool's
+search path names the schema the tables are in.
 
 ## Tests
 

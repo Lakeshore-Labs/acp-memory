@@ -211,3 +211,42 @@ func TestOverAViewOfAnotherComponentsTable(t *testing.T) {
 		t.Errorf("the search does not use the index:\n%s", plan.String())
 	}
 }
+
+// A host whose migrations made the journal's tables runs with a role that may not create anything:
+// New makes nothing, so that role records and searches.
+func TestNewNeedsNoRightToCreate(t *testing.T) {
+	_, admin, _ := open(t)
+	pool, err := pgxpool.New(t.Context(), admin)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	for _, statement := range []string{
+		`DO $$ BEGIN CREATE ROLE acp_memory_service LOGIN PASSWORD 'service'; EXCEPTION WHEN duplicate_object THEN NULL; END $$`,
+		`REVOKE CREATE ON SCHEMA public FROM acp_memory_service`,
+		`GRANT SELECT, INSERT, DELETE ON memory_entries TO acp_memory_service`,
+	} {
+		if _, err := pool.Exec(t.Context(), statement); err != nil {
+			t.Fatal(err)
+		}
+	}
+	service, _ := url.Parse(admin)
+	service.User = url.UserPassword("acp_memory_service", "service")
+	runtime, err := pgxpool.New(t.Context(), service.String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer runtime.Close()
+	j, err := postgres.New(t.Context(), runtime)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cwd := fmt.Sprintf("/work/service-%d", time.Now().UnixNano())
+	if _, err := j.Append(t.Context(), memory.Entry{Cwd: cwd, Session: "s", Role: "user", Body: "the kiln is set to cone six", Record: "[]", Time: time.Now()}); err != nil {
+		t.Fatal(err)
+	}
+	hits, err := j.Search(t.Context(), memory.View{Cwd: cwd, Before: time.Now().Add(time.Second)}, "kiln", memory.SearchFilter{Limit: 25})
+	if err != nil || len(hits) != 1 {
+		t.Fatalf("the service role's search found %+v (%v)", hits, err)
+	}
+}

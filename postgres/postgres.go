@@ -14,12 +14,16 @@ import (
 )
 
 //go:embed schema.sql
-var schema string
+var table string
 
-// The same BM25 as SQLite's FTS5 (pg_textsearch's defaults are k1 = 1.2 and b = 0.75) over
-// PostgreSQL's English stemmer, which is Snowball's, a later revision of FTS5's Porter.
-const index = `CREATE EXTENSION IF NOT EXISTS pg_textsearch;
-CREATE INDEX IF NOT EXISTS memory_entries_bm25 ON memory_entries USING bm25 (body) WITH (text_config = 'english');`
+// Schema makes the journal's table and indexes, if missing, in the current schema. The database
+// must have pg_textsearch (CREATE EXTENSION pg_textsearch), which a superuser makes. A host that
+// makes its tables in migrations runs Schema in one; Migrate runs both. The ranking is the same BM25
+// as SQLite's FTS5 (pg_textsearch's defaults are k1 = 1.2 and b = 0.75), over PostgreSQL's English
+// stemmer, which is Snowball's, a later revision of FTS5's Porter.
+var Schema = table + `
+CREATE INDEX IF NOT EXISTS memory_entries_bm25 ON memory_entries USING bm25 (body) WITH (text_config = 'english');
+`
 
 // Journal is the turns a Tap records, in a table of its own (memory_entries), read as any Source is.
 type Journal struct {
@@ -31,31 +35,36 @@ type Journal struct {
 
 var _ memory.Journal = (*Journal)(nil)
 
-// New keeps the journal in the host's pool, creating its table and index if need be. The names are
-// unqualified, and every call passes its context on: a host with tenants gives each its own
-// database, schema or role, or sets row-level security in the pool's hooks from the principal in ctx.
+// New reads and records the journal in the host's pool, whose tables Schema made. The names are
+// unqualified, so the pool's search path names the schema, and every call passes its context on: a
+// host with tenants gives each its own database, schema or role, or sets row-level security in the
+// pool's hooks from the principal in ctx.
 func New(ctx context.Context, pool *pgxpool.Pool) (*Journal, error) {
-	if _, err := pool.Exec(ctx, schema); err != nil {
-		return nil, err
-	}
-	if _, err := pool.Exec(ctx, index); err != nil {
-		return nil, fmt.Errorf("the journal needs the pg_textsearch extension, preloaded by the server: %w", err)
-	}
 	reader := Over(pool, Source{Relation: "memory_entries", Index: "memory_entries_bm25", Cwd: true})
 	return &Journal{Reader: reader, q: db.New(pool), pool: pool}, nil
 }
 
-// Open is New on a pool of its own to the database at url, which Close closes.
+// Migrate makes pg_textsearch, if the pool's role may, and the journal's tables: for a host that
+// has no migrations of its own.
+func Migrate(ctx context.Context, pool *pgxpool.Pool) error {
+	if _, err := pool.Exec(ctx, "CREATE EXTENSION IF NOT EXISTS pg_textsearch"); err != nil {
+		return fmt.Errorf("the journal needs the pg_textsearch extension, preloaded by the server: %w", err)
+	}
+	_, err := pool.Exec(ctx, Schema)
+	return err
+}
+
+// Open is Migrate and New on a pool of its own to the database at url, which Close closes.
 func Open(ctx context.Context, url string) (*Journal, error) {
 	pool, err := pgxpool.New(ctx, url)
 	if err != nil {
 		return nil, err
 	}
-	j, err := New(ctx, pool)
-	if err != nil {
+	if err := Migrate(ctx, pool); err != nil {
 		pool.Close()
 		return nil, err
 	}
+	j, _ := New(ctx, pool)
 	j.owned = true
 	return j, nil
 }
