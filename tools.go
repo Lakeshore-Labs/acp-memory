@@ -112,7 +112,7 @@ func NewServer(j Reader, cwd string) *mcp.Server {
 	s := mcp.NewServer(&mcp.Implementation{Name: "acp-memory", Version: "0.2.0"}, &mcp.ServerOptions{Instructions: told})
 	readOnly := &mcp.ToolAnnotations{ReadOnlyHint: true, OpenWorldHint: new(bool)}
 
-	mcp.AddTool(s, &mcp.Tool{Name: "sessions_list", Title: "List earlier sessions", Annotations: readOnly,
+	mcp.AddTool(s, &mcp.Tool{Name: "sessions_list", Title: "List past conversations", Annotations: readOnly,
 		Description: "List the earlier sessions in this working directory, oldest first: each one's id, its place in order, the date it began, how many turns it has, and its first turn. Narrow by date, and page with cursor."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, in listIn) (*mcp.CallToolResult, listOut, error) {
 			var f SessionFilter
@@ -135,7 +135,7 @@ func NewServer(j Reader, cwd string) *mcp.Server {
 			return nil, out, nil
 		})
 
-	mcp.AddTool(s, &mcp.Tool{Name: "sessions_search", Title: "Search earlier sessions", Annotations: readOnly,
+	mcp.AddTool(s, &mcp.Tool{Name: "sessions_search", Title: "Search past conversations", Annotations: readOnly,
 		Description: "Full-text search of every turn of the earlier sessions, best match first, ranked by BM25 (a lower score is better). Each hit gives its session and seq: read the turns around it with sessions_read. Narrow by sessions, date or role. " + SearchSyntax},
 		func(ctx context.Context, _ *mcp.CallToolRequest, in searchIn) (*mcp.CallToolResult, searchOut, error) {
 			if len(in.Query) > maxQuery {
@@ -160,7 +160,7 @@ func NewServer(j Reader, cwd string) *mcp.Server {
 			return nil, out, nil
 		})
 
-	mcp.AddTool(s, &mcp.Tool{Name: "sessions_read", Title: "Read an earlier session", Annotations: readOnly,
+	mcp.AddTool(s, &mcp.Tool{Name: "sessions_read", Title: "Read a past conversation", Annotations: readOnly,
 		Description: "Read the turns of one earlier session verbatim, from seq from to seq to: a window around a search hit, or the whole session. At most 60 turns and 32,768 characters come back; read on from the last seq when more is true."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, in readIn) (*mcp.CallToolResult, readOut, error) {
 			to := int(^uint(0) >> 1)
@@ -187,7 +187,7 @@ func NewServer(j Reader, cwd string) *mcp.Server {
 	if !queries {
 		return s
 	}
-	mcp.AddTool(s, &mcp.Tool{Name: "sessions_query", Title: "Query earlier sessions", Annotations: readOnly,
+	mcp.AddTool(s, &mcp.Tool{Name: "sessions_query", Title: "Query past conversations", Annotations: readOnly,
 		Description: "Run one read-only SELECT over the earlier sessions and their turns, to sort by date, count, scan a date range, or match with LIKE. At most 100 rows and 32,768 characters come back, and long text is cut; sessions_read reads a turn in full. The tables:\n" + querier.Schema()},
 		func(ctx context.Context, _ *mcp.CallToolRequest, in queryIn) (*mcp.CallToolResult, Rows, error) {
 			if len(in.SQL) > maxQuery {
