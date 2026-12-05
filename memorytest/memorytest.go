@@ -187,6 +187,15 @@ func recallAcrossSessions(t *testing.T, j memory.Journal) {
 	// A later session in the same folder sees it in the list, finds it, stemmed ("code" for
 	// "codes"), with its session, seq and date, and reads the turns around it.
 	tools := Client(t, memory.NewServer(j, cwd))
+	// Each tool has a title, which a client shows a call by in place of its name.
+	for tool, err := range tools.Session.Tools(t.Context(), nil) {
+		if err != nil {
+			t.Fatal(err)
+		}
+		if tool.Title == "" {
+			t.Errorf("tool %s has no title", tool.Name)
+		}
+	}
 	var list struct {
 		Total    int
 		Sessions []struct {
