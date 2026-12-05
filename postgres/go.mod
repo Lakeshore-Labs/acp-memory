@@ -3,7 +3,7 @@ module github.com/Lakeshore-Labs/acp-memory/postgres
 go 1.26.0
 
 require (
-	github.com/Lakeshore-Labs/acp-memory v0.0.0-20261205074134-2b139a25e934
+	github.com/Lakeshore-Labs/acp-memory v0.0.0-20261205074650-502a1c119aaf
 	github.com/coder/acp-go-sdk v0.20.0
 	github.com/jackc/pgx/v5 v5.13.0
 	github.com/modelcontextprotocol/go-sdk v1.8.0

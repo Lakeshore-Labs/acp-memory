@@ -1,5 +1,5 @@
-github.com/Lakeshore-Labs/acp-memory v0.0.0-20261205074134-2b139a25e934 h1:3/YYO94+utBuCpK+o3g9/ulrEtdQtwm6W55rNjopt3w=
-github.com/Lakeshore-Labs/acp-memory v0.0.0-20261205074134-2b139a25e934/go.mod h1:BTQKF6Iivm96WKcBHLCYFdrjxOYTAio2H8SqbMts60c=
+github.com/Lakeshore-Labs/acp-memory v0.0.0-20261205074650-502a1c119aaf h1:hgBaDSecHa4JUHANYerEY+4gNGDC8cX4/4v9YKFnP4U=
+github.com/Lakeshore-Labs/acp-memory v0.0.0-20261205074650-502a1c119aaf/go.mod h1:BTQKF6Iivm96WKcBHLCYFdrjxOYTAio2H8SqbMts60c=
 github.com/coder/acp-go-sdk v0.20.0 h1:nrDOWYLy7a32ZNi6OYqw1oDhr5j34pfKPXmGoxYlvBc=
 github.com/coder/acp-go-sdk v0.20.0/go.mod h1:yKzM/3R9uELp4+nBAwwtkS0aN1FOFjo11CNPy37yFko=
 github.com/golang-jwt/jwt/v5 v5.3.1 h1:kYf81DTWFe7t+1VvL7eS+jKFVWaUnK9cB1qbwn63YCY=
