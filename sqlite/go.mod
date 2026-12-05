@@ -3,7 +3,7 @@ module github.com/Lakeshore-Labs/acp-memory/sqlite
 go 1.26.0
 
 require (
-	github.com/Lakeshore-Labs/acp-memory v0.0.0-20261205062907-4e68e086baed
+	github.com/Lakeshore-Labs/acp-memory v0.0.0-20261205070800-6c2a731d556a
 	github.com/coder/acp-go-sdk v0.20.0
 	github.com/modelcontextprotocol/go-sdk v1.8.0
 	github.com/ncruces/go-sqlite3 v0.38.0
