@@ -89,6 +89,8 @@ Where this differs from the paper, on purpose:
 - **The SQL tables are the multi-session library's** (`sessions`, `turns`), with a `record` column
   of the original ACP messages added. The paper's single-thread `log` library, which its headline
   DolphinBench score used, has an `events` table instead; queries written for it do not run here.
+- **Context addressed only to the assistant** stays in the original prompt record alongside the
+  user’s message. The searchable user text excludes blocks marked `annotations.audience: ["assistant"]`.
 - **An image or a link in a turn** is kept as `[image image/png]` or its name and address, so a turn
   that is only an image is still a turn; the bytes are in its `record`.
 - **A file an agent read through the client** (`fs/read_text_file`) is a turn with the file's text,
