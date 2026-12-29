@@ -260,7 +260,7 @@ func (t *Tap) fromClient(p packet, raw []byte) {
 		}
 		t.flush(s) // a tool call the last turn left unfinished is recorded as far as it got
 		s.prompted = true
-		t.append(s, "user", blocksText(params.Prompt), [][]byte{raw})
+		t.append(s, "user", blocksText(params.Prompt, "user"), [][]byte{raw})
 	case "session/delete":
 	default:
 		return
@@ -373,7 +373,7 @@ func (t *Tap) update(params json.RawMessage, raw []byte) {
 			t.flushMessage(s)
 			s.role = role
 		}
-		s.text.WriteString(blocksText(u.Content))
+		s.text.WriteString(blocksText(u.Content, role))
 		s.raw = append(s.raw, raw)
 	case "tool_call", "tool_call_update":
 		t.toolUpdate(s, n.Update, raw)
@@ -479,7 +479,7 @@ func (t *Tap) flushTool(s *session, id string) {
 	if call == nil || call.own {
 		return
 	}
-	out := blocksText(call.Content)
+	out := blocksText(call.Content, "tool")
 	if out == "" && present(call.RawOutput) {
 		out = string(call.RawOutput)
 	}
@@ -526,7 +526,7 @@ func present(v json.RawMessage) bool { return len(v) > 0 && string(v) != "null" 
 
 // blocksText is the text of ACP content: one ContentBlock, a list of them, or a tool call's content,
 // whose items wrap a block as {"type":"content","content":{...}}. A diff is kept as its JSON.
-func blocksText(v json.RawMessage) string {
+func blocksText(v json.RawMessage, role string) string {
 	v = bytes.TrimSpace(v)
 	if len(v) == 0 {
 		return ""
@@ -536,7 +536,7 @@ func blocksText(v json.RawMessage) string {
 		json.Unmarshal(v, &items)
 		var parts []string
 		for _, item := range items {
-			if s := blocksText(item); s != "" {
+			if s := blocksText(item, role); s != "" {
 				parts = append(parts, s)
 			}
 		}
@@ -552,8 +552,16 @@ func blocksText(v json.RawMessage) string {
 		Resource struct {
 			Text string `json:"text"`
 		} `json:"resource"`
+		Annotations struct {
+			Audience []string `json:"audience"`
+		} `json:"annotations"`
 	}
 	if json.Unmarshal(v, &b) != nil {
+		return ""
+	}
+	// A host may add context addressed only to the assistant. Preserve the
+	// original packet in Record without indexing that context as user speech.
+	if a := b.Annotations.Audience; role == "user" && len(a) == 1 && a[0] == "assistant" {
 		return ""
 	}
 	switch b.Type {
@@ -564,7 +572,7 @@ func blocksText(v json.RawMessage) string {
 	case "resource_link":
 		return b.Name + " " + b.URI
 	case "content":
-		return blocksText(b.Content)
+		return blocksText(b.Content, role)
 	case "resource":
 		return b.Resource.Text
 	case "diff":

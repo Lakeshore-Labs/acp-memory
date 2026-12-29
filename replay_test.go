@@ -68,6 +68,7 @@ func replay(t *testing.T, file string) {
 	type expected struct {
 		cwd               string
 		prompts           []string
+		promptRecords     []string
 		reply             strings.Builder
 		finished          map[string]bool
 		loading, prompted bool
@@ -106,12 +107,13 @@ func replay(t *testing.T, file string) {
 				s.prompted = true
 				var texts []string
 				for _, block := range m.Params.Prompt {
-					if text := contentText(block); text != "" {
+					if text := contentText(block, "user"); text != "" {
 						texts = append(texts, text)
 					}
 				}
 				if text := strings.Join(texts, "\n"); strings.TrimSpace(text) != "" {
 					s.prompts = append(s.prompts, text)
+					s.promptRecords = append(s.promptRecords, "["+strings.TrimSpace(compact.String())+"]")
 				}
 			}
 			continue
@@ -157,7 +159,7 @@ func replay(t *testing.T, file string) {
 		}
 		switch u := m.Params.Update; u.Kind {
 		case "agent_message_chunk":
-			s.reply.WriteString(contentText(u.Content))
+			s.reply.WriteString(contentText(u.Content, "assistant"))
 		case "tool_call":
 			s.finished[u.ToolCallID] = true
 		}
@@ -169,7 +171,7 @@ func replay(t *testing.T, file string) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		var prompts []string
+		var prompts, promptRecords []string
 		var reply strings.Builder
 		tools := 0
 		for _, e := range entries {
@@ -183,6 +185,7 @@ func replay(t *testing.T, file string) {
 			switch e.Role {
 			case "user":
 				prompts = append(prompts, e.Body)
+				promptRecords = append(promptRecords, e.Record)
 			case "assistant":
 				reply.WriteString(e.Body)
 			case "tool":
@@ -191,6 +194,9 @@ func replay(t *testing.T, file string) {
 		}
 		if strings.Join(prompts, "\x00") != strings.Join(want.prompts, "\x00") {
 			t.Errorf("session %s prompts:\n got %q\nwant %q", id, prompts, want.prompts)
+		}
+		if !slices.Equal(promptRecords, want.promptRecords) {
+			t.Errorf("session %s: the user records differ from the original prompt packets", id)
 		}
 		if reply.String() != want.reply.String() {
 			t.Errorf("session %s reply:\n got %q\nwant %q", id, reply.String(), want.reply.String())
@@ -287,9 +293,15 @@ func (j *inMemory) Forget(_ context.Context, cwd, session string) error {
 
 // contentText is what a ContentBlock adds to a turn: its text, an image's or audio's kind, and a
 // link's name and address.
-func contentText(block json.RawMessage) string {
-	var b struct{ Type, Text, MimeType, Name, URI string }
+func contentText(block json.RawMessage, role string) string {
+	var b struct {
+		Type, Text, MimeType, Name, URI string
+		Annotations                     struct{ Audience []string }
+	}
 	json.Unmarshal(block, &b)
+	if role == "user" && slices.Equal(b.Annotations.Audience, []string{"assistant"}) {
+		return ""
+	}
 	switch b.Type {
 	case "text":
 		return b.Text

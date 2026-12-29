@@ -99,6 +99,19 @@ func TestTheTapOnTheMessagesOfATurn(t *testing.T) {
 				fmt.Sprintf(prompt, 2, "s", "go on"), fmt.Sprintf(answered, 2, "end_turn")},
 			[]string{"/w s user: go on"},
 		},
+		"model-only blocks stay out of a searchable user prompt": {
+			[]string{newSession, sessionS,
+				`>{"jsonrpc":"2.0","id":2,"method":"session/prompt","params":{"sessionId":"s","prompt":[{"type":"text","text":"state","annotations":{"audience":["assistant"]}},{"type":"text","text":"continue"},{"type":"text","text":"shared","annotations":{"audience":["assistant","user"]}},{"type":"text","text":"reminder","annotations":{"audience":["assistant"]}}]}}`,
+				fmt.Sprintf(answered, 2, "end_turn")},
+			[]string{"/w s user: continue\nshared"},
+		},
+		"model-only blocks in incoming user chunks are not user speech": {
+			[]string{newSession, sessionS,
+				fmt.Sprintf(update, "s", `{"sessionUpdate":"user_message_chunk","content":{"type":"text","text":"continue"}}`),
+				fmt.Sprintf(update, "s", `{"sessionUpdate":"user_message_chunk","content":{"type":"text","text":"state","annotations":{"audience":["assistant"]}}}`),
+				fmt.Sprintf(update, "s", `{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"reply","annotations":{"audience":["assistant"]}}}`)},
+			[]string{"/w s user: continue", "/w s assistant: reply"},
+		},
 		"a fork is in its parent's working directory": {
 			[]string{newSession, sessionS,
 				`>{"jsonrpc":"2.0","id":2,"method":"session/fork","params":{"sessionId":"s"}}`, `<{"jsonrpc":"2.0","id":2,"result":{"sessionId":"f"}}`,
